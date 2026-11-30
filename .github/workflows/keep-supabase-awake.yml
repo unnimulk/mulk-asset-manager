@@ -19,3 +19,16 @@ jobs:
           curl -fsS "$SUPABASE_URL/rest/v1/assets?select=id&limit=1" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+
+  ping-groupdesk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read one row from the Group Desk project
+        # URL and publishable key are the public ones already shipped in the Group Desk site.
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://icdqoxspgmyqlkjqxetw.supabase.co/rest/v1/members?select=id&limit=1" \
+            -H "apikey: sb_publishable_vw0r6dHj3sdub1hWzkb8tA_S-AzC5P0")
+          echo "Group Desk responded with HTTP $code"
+          # Any answer below 500 means the project is awake. A 5xx or no answer means paused or down.
+          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then exit 1; fi
