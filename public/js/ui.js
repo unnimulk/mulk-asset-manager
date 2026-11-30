@@ -13,6 +13,7 @@ const P = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>',
   qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4z"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
   out: '<path d="M14 4h6v16h-6M10 8l-4 4 4 4M6 12h11"/>',
@@ -21,6 +22,8 @@ const P = {
   back: '<path d="M15 6l-6 6 6 6"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/>',
+  bell: '<path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
 };
 export const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 
@@ -34,7 +37,7 @@ export function toast(msg, bad = false) {
 }
 
 // Opens a modal. `body` is HTML; onSubmit(form) may throw to show an error. Resolves true when submitted.
-export function modal({ title, body, submit = 'Save', danger = false, cancel = 'Cancel', onSubmit }) {
+export function modal({ title, body, submit = 'Save', danger = false, cancel = 'Cancel', onSubmit, onReady }) {
   return new Promise(resolve => {
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
@@ -62,6 +65,7 @@ export function modal({ title, body, submit = 'Save', danger = false, cancel = '
       catch (err) { errBox.textContent = err.message || String(err); errBox.hidden = false; btn.disabled = false; }
     };
     document.body.appendChild(bg);
+    if (onReady) onReady(form);
     const first = form.querySelector('.card-b input, .card-b select, .card-b textarea');
     (first || form.querySelector('[type=submit]')).focus();
   });
@@ -91,6 +95,21 @@ export const fmtMoney = (n) => n == null || n === '' ? '' : Number(n).toLocaleSt
 
 export function datalist(id, values) {
   return `<datalist id="${esc(id)}">${values.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+}
+
+let qrLoading = null;
+export function ensureQr() {
+  if (window.qrcode) return Promise.resolve();
+  if (!qrLoading) {
+    qrLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/vendor/qrcode.js';
+      s.onload = () => (window.qrcode ? resolve() : reject(new Error('The QR code file did not start.')));
+      s.onerror = () => { qrLoading = null; reject(new Error('The QR code file did not load. Refresh and try again.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return qrLoading;
 }
 
 export function qrSvg(text, cell = 4) {

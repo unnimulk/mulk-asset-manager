@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mulk Agent</title>
+  <style>
+    :root { color-scheme: light; --ink: #141820; --muted: #5c6570; --line: #e2e5ea; --accent: #0e5e56; --bg: #f4f5f7; --panel: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { font-size: 32px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 8px; }
+    p, li { color: var(--ink); }
+    .muted { color: var(--muted); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 16px; }
+    code, pre { font-family: ui-monospace, monospace; font-size: 13px; }
+    pre { white-space: pre-wrap; background: #f4f5f7; border-radius: 8px; padding: 12px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Mulk Agent</h1>
+    <p class="muted">The company program for a Windows laptop or desktop. It is a separate install from the asset register. Intune is not required.</p>
+    <div class="card">
+      <p>Mulk Agent stays quiet. Its icon is in the taskbar corner, behind the up arrow at the bottom right. The person clicks that icon when they need support. The window does not open by itself, and PowerShell does not stay on the screen. They can ask for admin rights from that window. IT approves or denies that request in Control. A short approval adds that Windows account to Administrators and removes it when the time ends. USB storage follows the rule set.</p>
+      <p>Every few minutes the program sends the installed software list: program name, version, and publisher from the Windows uninstall list. The first list is the baseline. A program that appears later is an alert on the Alerts page. It also sends health: BitLocker, Microsoft Defender, the firewall, free disk space, whether a restart is waiting, the manufacturer, model, serial, memory, the names of local administrators, and the names of startup programs. It does not read the files those programs open.</p>
+      <p>It also sends the public IP address and the city and country that IP belongs to. A country other than the UAE is an alert. It does not use GPS. USB devices already connected at the first check are the baseline. A USB device plugged in after that is an alert, by device name only. Files on the drive are not listed.</p>
+      <p>While someone is at the computer, it counts active minutes and which app is in front. Google, Bing, DuckDuckGo, Yahoo, and YouTube searches made after this starts are listed under Usage. Searches already in the browser are not imported. Page contents, documents, the screen, and the keyboard are not collected.</p>
+      <p>Office hours are 8:00 AM to 6:00 PM. If the computer is still on after 6:00 PM, IT gets an alert. The next time the person uses it, they see an office-standard reminder to shut it down when they leave the office. The reminder does not include the screen or anything typed.</p>
+      <p>The checks are light. A short check runs about every 5 minutes. The software list, health, USB names, and new searches are read about every 2 hours. It does not scan files.</p>
+      <p>From Control, IT can set the built-in Administrator password once. The computer applies it and the password is then deleted. It is not written to the agent log, and the account is not enabled by that change. Software is installed only from Bulk install. That asks for a separate install password, then the same HTTPS installer is queued for the ticked computers. Each computer downloads it, runs it, and deletes the file. This is not a remote command prompt, and it does not lock sign-in.</p>
+      <p>The person can choose Request remote help in the small Mulk Agent box. IT sends a code and reads it to them. Their computer asks them to type that code. Quick Assist opens only after the code matches. When IT approves or refuses admin rights, a popup appears on the computer. The screen is not saved, and the keyboard is not recorded.</p>
+    </div>
+    <h2>Install on one computer</h2>
+    <ol>
+      <li>Download <a href="/agent/MulkAgentSetup.exe">Mulk Agent setup</a>. On the computer, run <strong>MulkAgentSetup.exe</strong>. Windows asks for administrator approval. No code is required.</li>
+      <li>Confirm the Windows account of the person who uses that computer, then choose Install.</li>
+      <li>In Control, the computer appears under <strong>Installed systems waiting for an asset</strong>, with its system name and Windows accounts. Choose the asset and assign it.</li>
+      <li>The window does not open. Click the up arrow at the bottom right of the taskbar and choose Mulk Agent when support is needed. It waits, and does not report, until an admin assigns it.</li>
+    </ol>
+    <h2>Update an existing install</h2>
+    <p>Once this version is on a computer, it checks the company site about every 30 minutes. When a newer Mulk Agent is published, the computer replaces its own copy. The scheduled checks use the new copy on the next run. Close any Mulk Agent or PowerShell window that is already open. The icon then stays behind the up arrow. Computers that still have an older copy need this command once in an Administrator PowerShell. It does not need a new code.</p>
+    <pre>powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest https://mulk-asset-manager.vercel.app/agent/MulkAgent.ps1 -OutFile C:\ProgramData\MulkAgent\MulkAgent.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\MulkAgent\MulkAgent.ps1 -Enforce"</pre>
+    <h2>Remove it</h2>
+    <p>In an Administrator PowerShell:</p>
+    <pre>schtasks /Delete /TN "Mulk Agent Enforce" /F
+schtasks /Delete /TN "Mulk Agent Watch" /F
+schtasks /Delete /TN "Mulk Agent Sample" /F
+schtasks /Delete /TN "Mulk Agent Tray" /F
+Remove-Item "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Mulk Agent.lnk" -Force
+Remove-Item "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Mulk Agent.lnk" -Force
+Remove-Item C:\ProgramData\MulkAgent -Recurse -Force</pre>
+    <p class="muted">Mac computers are not covered by this installer.</p>
+  </main>
+</body>
+</html>

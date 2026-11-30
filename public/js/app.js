@@ -5,13 +5,21 @@ import { dashboardView } from './views/dashboard.js';
 import { assetsView } from './views/assets.js';
 import { assetView, assetFormView } from './views/asset.js';
 import { importView } from './views/import.js';
-import { activityView, reportsView, labelsView, settingsView } from './views/misc.js';
+import { activityView, reportsView, labelsView, settingsView, changePasswordDialog } from './views/misc.js';
+import { employeesView } from './views/employees.js';
+import { controlView } from './views/control.js';
+import { alertsView } from './views/alerts.js';
+import { usageView } from './views/usage.js';
 
 const app = document.getElementById('app');
 
 const NAV = [
   ['/', 'Dashboard', 'dash'],
   ['/assets', 'Assets', 'box'],
+  ['/employees', 'Employees', 'person'],
+  ['/control', 'Control', 'shield'],
+  ['/alerts', 'Alerts', 'bell'],
+  ['/usage', 'Usage', 'search'],
   ['/assets/new', 'Add asset', 'plus'],
   ['/activity', 'Activity', 'clock'],
   ['/reports', 'Reports', 'chart'],
@@ -22,7 +30,11 @@ const NAV = [
 
 const ROUTES = [
   [/^\/$/, dashboardView],
+  [/^\/control$/, controlView],
+  [/^\/alerts$/, alertsView],
+  [/^\/usage$/, usageView],
   [/^\/assets$/, assetsView],
+  [/^\/employees$/, employeesView],
   [/^\/assets\/new$/, (m, p) => assetFormView(m, p, null)],
   [/^\/asset\/([^/]+)\/edit$/, (m, p, id) => assetFormView(m, p, id)],
   [/^\/asset\/([^/]+)$/, (m, p, id) => assetView(m, p, id)],
@@ -44,7 +56,7 @@ function parseHash() {
 async function loadConfig() {
   let cfg = { ...(window.APP_CONFIG || {}) };
   try {
-    const r = await fetch('/api/config', { cache: 'no-store' });
+    const r = await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (r.ok) {
       const j = await r.json();
       for (const k of Object.keys(j)) if (j[k]) cfg[k] = j[k];
@@ -150,13 +162,17 @@ function renderShell() {
       <aside class="side">
         ${brand()}
         <nav class="nav">${NAV.map(([p, l, i]) => `<a href="#${p}" data-path="${p}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>
-        <div class="foot">${esc(ctx.user?.email || '')}<br><button class="btn sm" id="signout">${icon('out')} Sign out</button></div>
+        <div class="foot">${esc(ctx.user?.email || '')}<br>
+          <a class="btn sm" href="/agent/MulkAgentSetup.exe" download="MulkAgentSetup.exe">Download agent</a>
+          <button class="btn sm" id="changepw" type="button">${icon('edit')} Change password</button>
+          <button class="btn sm" id="signout" type="button">${icon('out')} Sign out</button></div>
       </aside>
       <div>
         <div class="topbar"><button class="btn icon-btn" id="menu" aria-label="Menu">${icon('menu')}</button><span>IT Assets</span></div>
         <main class="main" id="main"></main>
       </div>
     </div>`;
+  $('#changepw').onclick = () => changePasswordDialog();
   $('#signout').onclick = async () => { await store.db.signOut(); invalidate(); loginScreen('You have been signed out.'); };
   $('#menu').onclick = () => $('.shell').classList.toggle('menu-open');
 }
@@ -193,6 +209,40 @@ async function route() {
 }
 
 let routed = false;
+function mfaCode(factorId) {
+  app.innerHTML = `
+    <div class="login">
+      <form class="card" id="mfa-code">
+        <div class="card-b">
+          ${brand()}
+          <div><h1>Authenticator code</h1>
+          <p class="muted" style="margin:4px 0 0">Type the 6 digit code from your authenticator app.</p></div>
+          <label class="f">6 digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label>
+          <div class="err" hidden></div>
+          <button class="btn primary" style="justify-content:center">Continue</button>
+          <button type="button" class="btn ghost" id="mfa-out" style="justify-content:center">Sign out</button>
+        </div>
+      </form>
+    </div>`;
+  const form = $('#mfa-code');
+  const err = $('.err', form);
+  $('#mfa-out').onclick = async () => { await store.db.signOut(); loginScreen(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const btn = form.querySelector('.primary');
+    btn.disabled = true;
+    try {
+      await store.db.verifyFactor(factorId, form.code.value.trim());
+      await start();
+    } catch (ex) {
+      err.textContent = ex.message || 'That code was not accepted.';
+      err.hidden = false;
+      btn.disabled = false;
+    }
+  };
+}
+
 async function start() {
   ctx.user = store.db.session?.user || null;
   let ok = false;
